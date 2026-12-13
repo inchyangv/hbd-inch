@@ -1,0 +1,43 @@
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Skip after takedown
+        id: gate
+        run: |
+          now=$(date -u +%s)
+          end=$(date -u -d '2027-01-23T15:00:00Z' +%s)
+          if [ "$now" -ge "$end" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip != 'true'
+      - name: Prepare site
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          mkdir _site
+          cp -R index.html favicon.ico favicon-96x96.png apple-touch-icon.png assets CNAME _site/
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        if: steps.gate.outputs.skip != 'true'
+        id: deployment
